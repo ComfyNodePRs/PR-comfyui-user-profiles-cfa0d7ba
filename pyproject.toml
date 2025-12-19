@@ -1,0 +1,27 @@
+[project]
+name = "comfyui-user-profiles"
+version = "1.0.0"
+description = "User profile management for ComfyUI with custom folders and file encryption"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.10"
+keywords = ["comfyui", "profiles", "encryption", "user-management"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "cryptography>=41.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/femanzo/comfyui-user-profiles"
+Repository = "https://github.com/femanzo/comfyui-user-profiles"
+Issues = "https://github.com/femanzo/comfyui-user-profiles/issues"
