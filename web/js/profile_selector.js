@@ -291,15 +291,21 @@ class UserProfilesManager {
                            placeholder="Confirm password">
 
                     <label for="new-input-folder">Input Folder</label>
-                    <input type="text" id="new-input-folder"
-                           class="user-profiles-input"
-                           placeholder="e.g., C:/ComfyUI/input/work">
+                    <div class="user-profiles-folder-input-group">
+                        <input type="text" id="new-input-folder"
+                               class="user-profiles-input"
+                               placeholder="e.g., C:/ComfyUI/input/work">
+                        <button type="button" class="user-profiles-btn-browse" id="browse-input-btn">Browse</button>
+                    </div>
                     <small class="user-profiles-hint">Custom folder for input images. Leave empty for default.</small>
 
                     <label for="new-output-folder">Output Folder</label>
-                    <input type="text" id="new-output-folder"
-                           class="user-profiles-input"
-                           placeholder="e.g., C:/ComfyUI/output/work">
+                    <div class="user-profiles-folder-input-group">
+                        <input type="text" id="new-output-folder"
+                               class="user-profiles-input"
+                               placeholder="e.g., C:/ComfyUI/output/work">
+                        <button type="button" class="user-profiles-btn-browse" id="browse-output-btn">Browse</button>
+                    </div>
                     <small class="user-profiles-hint">Custom folder for generated images. Leave empty for default.</small>
 
                     <div class="user-profiles-checkbox-group">
@@ -335,8 +341,20 @@ class UserProfilesManager {
 
         createBtn.onclick = () => this.handleCreateProfile();
 
+        // Browse buttons for folder selection
+        const inputFolderInput = this.modal.querySelector('#new-input-folder');
+        const outputFolderInput = this.modal.querySelector('#new-output-folder');
+
+        this.modal.querySelector('#browse-input-btn').onclick = () => {
+            this.showFolderBrowser(inputFolderInput, 'Select Input Folder');
+        };
+
+        this.modal.querySelector('#browse-output-btn').onclick = () => {
+            this.showFolderBrowser(outputFolderInput, 'Select Output Folder');
+        };
+
         // Allow Enter key in last field to submit
-        this.modal.querySelector('#new-output-folder')?.addEventListener('keypress', (e) => {
+        outputFolderInput?.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.handleCreateProfile();
         });
     }
@@ -690,17 +708,23 @@ class UserProfilesManager {
                            placeholder="Enter new password or leave empty">
 
                     <label for="edit-input-folder">Input Folder</label>
-                    <input type="text" id="edit-input-folder"
-                           class="user-profiles-input"
-                           value="${this.escapeHtml(profile.input_folder || '')}"
-                           placeholder="Leave empty for default">
+                    <div class="user-profiles-folder-input-group">
+                        <input type="text" id="edit-input-folder"
+                               class="user-profiles-input"
+                               value="${this.escapeHtml(profile.input_folder || '')}"
+                               placeholder="Leave empty for default">
+                        <button type="button" class="user-profiles-btn-browse" id="edit-browse-input-btn">Browse</button>
+                    </div>
                     <small class="user-profiles-hint">Custom folder for input images</small>
 
                     <label for="edit-output-folder">Output Folder</label>
-                    <input type="text" id="edit-output-folder"
-                           class="user-profiles-input"
-                           value="${this.escapeHtml(profile.output_folder || '')}"
-                           placeholder="Leave empty for default">
+                    <div class="user-profiles-folder-input-group">
+                        <input type="text" id="edit-output-folder"
+                               class="user-profiles-input"
+                               value="${this.escapeHtml(profile.output_folder || '')}"
+                               placeholder="Leave empty for default">
+                        <button type="button" class="user-profiles-btn-browse" id="edit-browse-output-btn">Browse</button>
+                    </div>
                     <small class="user-profiles-hint">Custom folder for generated images</small>
 
                     <div class="user-profiles-checkbox-group">
@@ -731,6 +755,18 @@ class UserProfilesManager {
         };
 
         this.modal.querySelector('#edit-save-btn').onclick = () => this.handleUpdateProfile(profileName, profile);
+
+        // Browse buttons for folder selection
+        const editInputFolderInput = this.modal.querySelector('#edit-input-folder');
+        const editOutputFolderInput = this.modal.querySelector('#edit-output-folder');
+
+        this.modal.querySelector('#edit-browse-input-btn').onclick = () => {
+            this.showFolderBrowser(editInputFolderInput, 'Select Input Folder');
+        };
+
+        this.modal.querySelector('#edit-browse-output-btn').onclick = () => {
+            this.showFolderBrowser(editOutputFolderInput, 'Select Output Folder');
+        };
     }
 
     async handleUpdateProfile(profileName, originalProfile) {
@@ -1073,6 +1109,109 @@ class UserProfilesManager {
             notification.classList.add('fade-out');
             setTimeout(() => notification.remove(), 300);
         }, 3000);
+    }
+
+    // Folder Browser
+    async showFolderBrowser(inputElement, title = 'Select Folder') {
+        this.folderBrowserCallback = (path) => {
+            inputElement.value = path;
+        };
+
+        // Create browser overlay
+        this.folderBrowserOverlay = document.createElement('div');
+        this.folderBrowserOverlay.className = 'user-profiles-folder-browser';
+        this.folderBrowserOverlay.innerHTML = `
+            <div class="user-profiles-folder-browser-modal">
+                <div class="user-profiles-folder-browser-header">
+                    <h3>📁 ${title}</h3>
+                    <button class="user-profiles-folder-browser-close">&times;</button>
+                </div>
+                <div class="user-profiles-folder-browser-path" id="folder-current-path">Loading...</div>
+                <div class="user-profiles-folder-browser-list" id="folder-list">
+                    <div class="user-profiles-folder-browser-loading">Loading...</div>
+                </div>
+                <div class="user-profiles-folder-browser-actions">
+                    <button class="user-profiles-btn user-profiles-btn-secondary" id="folder-cancel-btn">Cancel</button>
+                    <button class="user-profiles-btn user-profiles-btn-primary" id="folder-select-btn">Select This Folder</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(this.folderBrowserOverlay);
+
+        // Bind events
+        this.folderBrowserOverlay.querySelector('.user-profiles-folder-browser-close').onclick = () => this.closeFolderBrowser();
+        this.folderBrowserOverlay.querySelector('#folder-cancel-btn').onclick = () => this.closeFolderBrowser();
+        this.folderBrowserOverlay.querySelector('#folder-select-btn').onclick = () => this.selectCurrentFolder();
+
+        // Close on backdrop click
+        this.folderBrowserOverlay.onclick = (e) => {
+            if (e.target === this.folderBrowserOverlay) {
+                this.closeFolderBrowser();
+            }
+        };
+
+        // Load initial path (use current value or root)
+        const initialPath = inputElement.value || '';
+        await this.loadFolderContents(initialPath);
+    }
+
+    async loadFolderContents(path = '') {
+        const listEl = this.folderBrowserOverlay.querySelector('#folder-list');
+        const pathEl = this.folderBrowserOverlay.querySelector('#folder-current-path');
+
+        listEl.innerHTML = '<div class="user-profiles-folder-browser-loading">Loading...</div>';
+
+        try {
+            const url = `/user-profiles/browse-folders${path ? `?path=${encodeURIComponent(path)}` : ''}`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (data.error) {
+                listEl.innerHTML = `<div class="user-profiles-folder-browser-empty">Error: ${this.escapeHtml(data.error)}</div>`;
+                return;
+            }
+
+            this.currentFolderPath = data.current_path || '';
+            pathEl.textContent = this.currentFolderPath || '(Select a drive)';
+
+            if (data.items.length === 0) {
+                listEl.innerHTML = '<div class="user-profiles-folder-browser-empty">No subfolders found</div>';
+                return;
+            }
+
+            listEl.innerHTML = data.items.map(item => `
+                <div class="user-profiles-folder-browser-item ${item.name === '..' ? 'parent' : ''}"
+                     data-path="${this.escapeHtml(item.path)}">
+                    <span class="user-profiles-folder-browser-item-icon">${item.name === '..' ? '⬆️' : '📁'}</span>
+                    <span class="user-profiles-folder-browser-item-name">${this.escapeHtml(item.name)}</span>
+                </div>
+            `).join('');
+
+            // Bind click events to items
+            listEl.querySelectorAll('.user-profiles-folder-browser-item').forEach(item => {
+                item.onclick = () => this.loadFolderContents(item.dataset.path);
+            });
+
+        } catch (error) {
+            listEl.innerHTML = `<div class="user-profiles-folder-browser-empty">Error loading folders: ${error.message}</div>`;
+        }
+    }
+
+    selectCurrentFolder() {
+        if (this.currentFolderPath && this.folderBrowserCallback) {
+            this.folderBrowserCallback(this.currentFolderPath);
+        }
+        this.closeFolderBrowser();
+    }
+
+    closeFolderBrowser() {
+        if (this.folderBrowserOverlay) {
+            this.folderBrowserOverlay.remove();
+            this.folderBrowserOverlay = null;
+        }
+        this.folderBrowserCallback = null;
+        this.currentFolderPath = '';
     }
 
     escapeHtml(text) {

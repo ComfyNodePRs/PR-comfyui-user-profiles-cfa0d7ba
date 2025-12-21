@@ -238,6 +238,80 @@ def setup_routes():
             await response.write_eof()
             return response
 
+        @server.PromptServer.instance.routes.get("/user-profiles/browse-folders")
+        async def browse_folders(request):
+            """Browse filesystem directories for folder selection."""
+            import os
+            import platform
+
+            path = request.query.get("path", "")
+
+            # If no path provided, return root drives/directories
+            if not path:
+                if platform.system() == "Windows":
+                    # List available drives on Windows
+                    import string
+                    drives = []
+                    for letter in string.ascii_uppercase:
+                        drive = f"{letter}:\\"
+                        if os.path.exists(drive):
+                            drives.append({
+                                "name": f"{letter}:",
+                                "path": drive,
+                                "is_dir": True
+                            })
+                    return web.json_response({"items": drives, "current_path": ""})
+                else:
+                    # Unix-like systems start from root
+                    path = "/"
+
+            # Normalize and validate path
+            try:
+                path = os.path.abspath(path)
+                if not os.path.isdir(path):
+                    return web.json_response({
+                        "error": "Path is not a directory",
+                        "items": [],
+                        "current_path": path
+                    }, status=400)
+
+                items = []
+                # Add parent directory option
+                parent = os.path.dirname(path)
+                if parent != path:  # Not at root
+                    items.append({
+                        "name": "..",
+                        "path": parent,
+                        "is_dir": True
+                    })
+
+                # List directory contents (only directories)
+                try:
+                    for entry in sorted(os.listdir(path)):
+                        full_path = os.path.join(path, entry)
+                        if os.path.isdir(full_path):
+                            # Skip hidden directories on Unix
+                            if not entry.startswith('.'):
+                                items.append({
+                                    "name": entry,
+                                    "path": full_path,
+                                    "is_dir": True
+                                })
+                except PermissionError:
+                    pass  # Can't list this directory
+
+                return web.json_response({
+                    "items": items,
+                    "current_path": path
+                })
+
+            except Exception as e:
+                return web.json_response({
+                    "error": str(e),
+                    "items": [],
+                    "current_path": path
+                }, status=500)
+
         print("\033[92m[User Profiles] Routes registered successfully!\033[0m")
 
     except Exception as e:
