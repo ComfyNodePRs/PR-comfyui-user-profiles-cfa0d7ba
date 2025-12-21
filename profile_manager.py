@@ -61,9 +61,56 @@ class ProfileManager:
             self._save_config()
 
     def _save_config(self):
-        """Save profiles configuration to file."""
-        with open(self.config_file, 'w', encoding='utf-8') as f:
-            json.dump(self.config, f, indent=2)
+        """Save profiles configuration to file with atomic write and backup."""
+        import shutil
+        import tempfile
+
+        # Create backup of existing config
+        backup_file = self.config_file + ".backup"
+        if os.path.exists(self.config_file):
+            try:
+                shutil.copy2(self.config_file, backup_file)
+            except Exception as e:
+                print(f"\033[93m[User Profiles] Warning: Could not create backup: {e}\033[0m")
+
+        # Write to temporary file first (atomic write)
+        temp_file = None
+        try:
+            # Create temp file in same directory for atomic rename
+            fd, temp_file = tempfile.mkstemp(
+                suffix='.json.tmp',
+                dir=self.config_dir
+            )
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                json.dump(self.config, f, indent=2)
+
+            # Atomic rename (on Windows, need to remove target first)
+            if os.path.exists(self.config_file):
+                os.remove(self.config_file)
+            os.rename(temp_file, self.config_file)
+            temp_file = None  # Successfully renamed, don't delete in finally
+
+            print(f"\033[92m[User Profiles] Config saved successfully\033[0m")
+
+        except Exception as e:
+            print(f"\033[91m[User Profiles] Error saving config: {e}\033[0m")
+            # Try to restore from backup
+            if os.path.exists(backup_file):
+                try:
+                    shutil.copy2(backup_file, self.config_file)
+                    print(f"\033[93m[User Profiles] Restored config from backup\033[0m")
+                    # Reload config from restored file
+                    self._load_config()
+                except Exception as restore_error:
+                    print(f"\033[91m[User Profiles] Failed to restore backup: {restore_error}\033[0m")
+            raise
+        finally:
+            # Clean up temp file if it still exists (write failed)
+            if temp_file and os.path.exists(temp_file):
+                try:
+                    os.remove(temp_file)
+                except:
+                    pass
 
     def _hash_password(self, password: str, salt: str = None) -> tuple:
         """Hash password with salt using SHA-256."""
