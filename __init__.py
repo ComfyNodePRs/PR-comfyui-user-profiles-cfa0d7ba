@@ -3,6 +3,8 @@ ComfyUI User Profiles - Profile-based input/output folder management
 Shows a profile selector on startup with password authentication.
 """
 
+__version__ = "1.0.0"
+
 import traceback
 
 # Web directory for frontend assets

@@ -143,13 +143,27 @@ MIT License - see [LICENSE](LICENSE) file for details.
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
+### Commit Convention
+
+This project uses [Conventional Commits](https://www.conventionalcommits.org/) for automatic versioning and changelog generation.
+
+**Commit types:**
+- `feat:` - New feature (bumps minor version)
+- `fix:` - Bug fix (bumps patch version)
+- `docs:` - Documentation only
+- `style:` - Code style changes
+- `refactor:` - Code refactoring
+- `perf:` - Performance improvement
+- `test:` - Adding tests
+- `chore:` - Maintenance tasks
+
+**Examples:**
+```
+feat: add profile export/import functionality
+fix: prevent config loss on crash
+docs: update installation instructions
+```
+
 ## Changelog
 
-### v1.0.0
-
-- Initial release
-- Profile management with password protection
-- Custom input/output folder support
-- AES file encryption with progress feedback
-- Manual encryption via Logout or Safe Exit buttons
-- Native ComfyUI toolbar integration
+See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
