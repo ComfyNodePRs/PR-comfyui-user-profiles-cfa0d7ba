@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-user-profiles"
-version = "1.0.0"
+version = "0.1.0"
 description = "User profile management for ComfyUI with custom folders and file encryption"
 readme = "README.md"
 license = {file = "LICENSE"}
