@@ -1,169 +1,127 @@
 # ComfyUI User Profiles
 
-A ComfyUI extension that adds user profile management with separate input/output folders and optional file encryption.
+Private profiles for a ComfyUI installation that more than one person, or more than one project, uses. Each profile has its own input and output folders. Add a password, and the files in those folders are encrypted whenever the profile is locked.
+
+![Lock screen](screenshots/lock-screen.jpg)
 
 ## Features
 
-- **Multiple Profiles**: Create and manage multiple user profiles
-- **Custom Folders**: Each profile can have its own input and output directories
-- **Password Protection**: Secure profiles with password authentication
-- **File Encryption**: Optionally encrypt your input/output folders when logged out (AES-256)
-- **Manual Encryption Control**: Files are only encrypted when you choose to logout or safe exit
-- **Progress Feedback**: Visual progress bar during encryption/decryption
-- **Native UI Integration**: Profile selector button in ComfyUI's toolbar
+- **Separate folders:** input, output and previews follow the open profile.
+- **Encryption at rest:** AES-256-GCM, applied to everything in the profile's folders when it is locked.
+- **Lock screen:** while a protected profile is open, browsers and API clients that have not unlocked it are refused.
+- **Automatic locking:** after a period of inactivity, and when ComfyUI closes.
+- **Crash recovery:** if ComfyUI crashes or its window is closed, a small background process encrypts the files seconds later. After a power cut, it happens on the next start. No password needed.
+- **Switch without reloading:** change profiles from the toolbar and keep working.
 
-## Compatibility
-
-This extension is tested on ComfyUI Portable / Desktop for Windows. It may work on other platforms but is not guaranteed.
+This is not a multi-user server. One profile is open at a time for the whole ComfyUI instance. For simultaneous users with roles and permissions, see [ComfyUI-Usgromana](https://github.com/DayMan84/ComfyUI-Usgromana).
 
 ## Installation
 
-### Method 1: ComfyUI Manager (Recommended)
-
-1. Open ComfyUI Manager
-2. Search for "User Profiles"
-3. Click Install
-
-### Method 2: Git Clone
+Clone into `custom_nodes`, install the requirement and restart ComfyUI:
 
 ```bash
 cd ComfyUI/custom_nodes
 git clone https://github.com/femanzo/comfyui-user-profiles.git
-cd comfyui-user-profiles
-pip install -r requirements.txt
+pip install -r comfyui-user-profiles/requirements.txt
 ```
 
-### Method 3: Manual Installation
+With the Windows portable version, run `python_embeded\python.exe -m pip install -r ...` instead of `pip`.
 
-1. Download this repository as a ZIP file
-2. Extract to `ComfyUI/custom_nodes/comfyui-user-profiles`
-3. Install dependencies:
-   ```bash
-   pip install cryptography
-   ```
-4. Restart ComfyUI
+Requires Python 3.10 or later. Tested with ComfyUI 0.49.1 on Windows; the test suite also runs on Linux. The toolbar button needs a frontend that supports action bar buttons. Without it, use **Extensions > Open profiles** in the menu.
 
 ## Usage
 
-### Creating a Profile
+1. Click the profile button in the toolbar, then **New profile**.
+2. Enter a name and, for encryption, a password with at least 8 characters.
+3. Leave the folders empty to get private ones, or choose your own. Files already in a folder you choose are encrypted right away.
+4. Click **Open** to switch to the profile, and **Lock** when you are done.
 
-1. Click the profile button in the toolbar (or the floating button)
-2. Click "Create New Profile"
-3. Enter a profile name
-4. (Optional) Set a password
-5. (Optional) Set custom input/output folders
-6. (Optional) Enable folder encryption
-7. Click "Create Profile"
+![Profiles window](screenshots/profiles.jpg)
 
-### Logging In
+When profiles exist, ComfyUI starts at the lock screen. **Continue without a profile** opens ComfyUI with the default folders, and locked profiles stay encrypted.
 
-1. Select a profile from the dropdown
-2. Enter password if required
-3. Click "Login"
+> **There is no password recovery.** Without the password, encrypted files are lost. Keep a backup of anything you cannot recreate.
 
-### Folder Encryption
+### Choosing folders
 
-When enabled, your input and output folders can be encrypted to protect your files. **Encryption is manual** - files remain unencrypted while you work and are only encrypted when you explicitly choose to do so.
+Profiles without a password can use subfolders of ComfyUI's `input` and `output` folders. Profiles with one cannot, because ComfyUI serves those folders to every client. To use any other location, add it to `user/user_profiles/settings.json` and restart ComfyUI:
 
-**To encrypt your files:**
-
-- Click **"Logout"** in the profile menu - encrypts files and logs you out
-- Click **"Safe Exit (Encrypt & Close)"** - encrypts files, then you can close ComfyUI
-
-Files are automatically **decrypted** when you log in.
-
-**Important:** If you close ComfyUI without logging out or using Safe Exit, your files will remain unencrypted. This is by design to give you full control over when encryption happens.
-
-### Safe Exit
-
-For profiles with encryption enabled, the **Safe Exit (Encrypt & Close)** button provides a convenient way to encrypt and close:
-
-1. Click the profile button in the toolbar
-2. Click "Safe Exit (Encrypt & Close)"
-3. Watch the encryption progress
-4. Close the window when prompted
-
-**Note**: Encryption requires a password. Without the password, encrypted files cannot be recovered.
-
-## Configuration
-
-Profiles are stored in:
-
-```
-ComfyUI/user/user_profiles/profiles.json
+```json
+{
+  "allowed_roots": ["D:\\Private"],
+  "allow_remote_management": false,
+  "watchdog": true
+}
 ```
 
-## Security Notes
+This can only be changed in the file, so nobody can use the API to read or encrypt other folders on your computer.
 
-- Passwords are hashed using SHA-256 with a unique salt per profile
-- File encryption uses Fernet (AES-128-CBC) with PBKDF2 key derivation
-- Encryption keys are derived from your password - **do not forget your password**
-- The `cryptography` library is required for encryption features
+### Using ComfyUI from another device
 
-## Screenshots
+Other devices can unlock and lock profiles, but only the computer that runs ComfyUI can create, edit or delete them. Set `allow_remote_management` to `true` to change that, for example in Docker.
 
-### Login Screen
+Behind a reverse proxy, make it send `X-Forwarded-For` (in nginx, `proxy_set_header X-Forwarded-For $remote_addr;`). Without that header, remote visitors look like local ones and could manage profiles.
 
-![Login Screen](screenshots/login.png)
+Use HTTPS on any network you do not trust, because the password is sent to the server.
 
-### Profile Management
+### The watchdog
 
-![Profile Management](screenshots/profiles.png)
+Opening an encrypted profile starts a second Python process, [`profiles/watchdog_process.py`](profiles/watchdog_process.py), which waits for ComfyUI to end. If files were left open, it encrypts them and exits. It only has the public key, so it can lock files but not open them, and it writes what it did to `user/user_profiles/watchdog.log`.
 
-## Requirements
+Set `watchdog` to `false` to do without it. Files left open by a crash are then encrypted on the next start. It cannot help when the whole computer stops, or when a program ends ComfyUI together with all its child processes.
 
-- ComfyUI (latest version recommended)
-- Python 3.10+
-- `cryptography` library (for encryption features)
+### Scripts and API clients
 
-## Troubleshooting
+While a protected profile is open, API requests without its session return `401`. Lock the profile or open one without a password before running scripts.
 
-### Profiles not loading after restart
+## Security
 
-- Check that `profiles.json` exists in `ComfyUI/user/user_profiles/`
-- Check ComfyUI logs for any error messages
+| | |
+|---|---|
+| Password | scrypt (N=2^17, r=8, p=1) wraps the profile's private key. The password and its hash are never stored. |
+| Files | X25519 key agreement with a new key for each file, then AES-256-GCM in 1 MiB chunks. Changes and truncation are detected. |
+| Sessions | Random tokens in `HttpOnly` cookies, valid until the profile is locked. |
+| Guessing | After 5 wrong passwords, waits grow from 30 seconds to 15 minutes. |
 
-### Encryption not working
+Each file is fully written before its original is removed, so an interruption leaves at least one complete copy.
 
-- Ensure `cryptography` is installed: `pip install cryptography`
-- Make sure you have a password set on the profile
-- Check that the input/output folders exist and are accessible
+### What it does not protect
 
-### Extension not loading
+- **Files while the profile is open.** They are normal files that other programs and custom nodes can read.
+- **File names, sizes and dates**, which stay visible.
+- **Saved workflows, browser drafts and logs.** These belong to ComfyUI, not to the profile.
+- **Deleted data.** Originals are deleted, not wiped, and could be recovered from the disk. Use full-disk encryption against that.
+- **Profiles with a password but no encryption.** The password only protects access through ComfyUI.
 
-- Verify the extension is in `ComfyUI/custom_nodes/comfyui-user-profiles/`
-- Check for Python import errors in the console
-- Ensure all files are present (`__init__.py`, `profile_manager.py`, `encryption.py`)
+### What it changes in ComfyUI
+
+- Adds a middleware that answers `401` to clients without a session while a protected profile is open.
+- Changes ComfyUI's input, output and temp folders when you switch profiles.
+- Clears the run history and the node cache on each switch, so cached nodes do not write to the previous profile.
+- Removes a protected profile's files from ComfyUI's asset index when it is locked, because the index keeps names, metadata and previews.
+- Encrypts the open profile when ComfyUI closes.
+
+It makes no network requests. The only program it runs is its own [watchdog](#the-watchdog).
+
+## Upgrading from version 1
+
+Profiles are imported automatically, and folders you already used stay allowed. Open each protected profile once with its current password to convert its files to the new format.
+
+Folders inside ComfyUI's `input` or `output` keep working, but move them elsewhere. While the profile is locked, ComfyUI still lets any client read files there that are not encrypted, and overwrite the encrypted ones.
+
+Version 1 did not re-encrypt files when a password changed. If some of them cannot be opened, choose **Try an older password** and enter the one used when they were encrypted.
+
+Do not go back to version 1 after upgrading: it cannot read the new files.
+
+## Development
+
+```bash
+pip install -r requirements.txt pytest aiohttp
+pytest
+```
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Releases are created by release-please.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-### Commit Convention
-
-This project uses [Conventional Commits](https://www.conventionalcommits.org/) for automatic versioning and changelog generation.
-
-**Commit types:**
-- `feat:` - New feature (bumps minor version)
-- `fix:` - Bug fix (bumps patch version)
-- `docs:` - Documentation only
-- `style:` - Code style changes
-- `refactor:` - Code refactoring
-- `perf:` - Performance improvement
-- `test:` - Adding tests
-- `chore:` - Maintenance tasks
-
-**Examples:**
-```
-feat: add profile export/import functionality
-fix: prevent config loss on crash
-docs: update installation instructions
-```
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
+[MIT](LICENSE)

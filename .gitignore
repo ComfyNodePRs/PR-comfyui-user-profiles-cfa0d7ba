@@ -43,3 +43,6 @@ profiles.json
 
 # Claude Code local settings
 .claude/
+
+# Tests
+.pytest_cache/

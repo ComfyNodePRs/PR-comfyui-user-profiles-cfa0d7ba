@@ -10,10 +10,6 @@
         {
           "type": "generic",
           "path": "__init__.py"
-        },
-        {
-          "type": "generic",
-          "path": "pyproject.toml"
         }
       ]
     }
