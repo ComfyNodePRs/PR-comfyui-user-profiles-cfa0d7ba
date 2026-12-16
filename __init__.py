@@ -3,7 +3,7 @@
 import atexit
 import logging
 
-__version__ = "1.0.0"  # x-release-please-version
+__version__ = "2.0.0"  # x-release-please-version
 
 WEB_DIRECTORY = "./web"
 NODE_CLASS_MAPPINGS = {}
